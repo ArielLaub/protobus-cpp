@@ -37,11 +37,13 @@ class MessageListener : public BaseListener {
  public:
   // maxPriority requires lateAck: an early-ack consumer has no prefetch, so
   // the broker hands it the whole backlog and priority has nothing left to
-  // reorder. Throws InvalidPriorityError.
+  // reorder. Throws InvalidPriorityError. queueType declares the queue and its
+  // retry ladder with x-queue-type; quorum with a maxPriority throws
+  // InvalidQueueTypeError.
   MessageListener(std::shared_ptr<Connection> connection, bool lateAck = false,
                   std::optional<int> maxConcurrent = std::nullopt, RetryOptions retry = {},
                   std::optional<int64_t> processingTimeoutMs = std::nullopt,
-                  std::optional<int> maxPriority = std::nullopt);
+                  std::optional<int> maxPriority = std::nullopt, std::optional<QueueType> queueType = std::nullopt);
 
   // Bind the queue to each routing key, then declare the retry topology.
   void subscribe(const std::vector<std::string>& topics);

@@ -11,7 +11,10 @@
 // queues; per-consumer prefetch with acknowledgement, rejection and
 // redelivery; publisher confirms with mandatory returns; and channel-closing
 // errors for a missing exchange (404) or a redeclaration with different
-// arguments (406).
+// arguments (406). Queue types are compared as RabbitMQ compares them: a
+// declare without x-queue-type means the vhost's default type (classic, or
+// setDefaultQueueType()), and a quorum queue refuses x-max-priority,
+// exclusivity and non-durability (406).
 //
 // Callbacks run on a dispatcher thread of the broker's own, as a real client's
 // I/O thread would run them, and a blocking call made from one throws
@@ -53,6 +56,9 @@ class MemoryBroker : public amqp::Transport, public std::enable_shared_from_this
   // While set, connect() throws AmqpError.
   void refuseConnections(bool refuse);
   void setConfirmMode(ConfirmMode mode);
+  // The vhost's default queue type, which a declare without x-queue-type is
+  // created with and compared against. RabbitMQ's default is "classic".
+  void setDefaultQueueType(const std::string& queueType);
   // The publishes ConfirmMode::Drop is holding, across every open channel:
   // what the transport still has unresolved.
   size_t heldConfirms() const;
@@ -71,7 +77,12 @@ class MemoryBroker : public amqp::Transport, public std::enable_shared_from_this
   size_t queueDepth(const std::string& name) const;
   size_t unackedCount(const std::string& name) const;
   size_t consumerCount(const std::string& name) const;
+  // The arguments a queue was declared with, as sent.
   std::optional<amqp::FieldTable> queueArguments(const std::string& name) const;
+  // The type a queue was created with: its x-queue-type, or the vhost default
+  // when the declare named none.
+  std::optional<std::string> queueType(const std::string& name) const;
+  std::vector<std::string> queueNames() const;
   // The messages waiting in a queue, in delivery order, without removing them.
   std::vector<amqp::Delivery> peek(const std::string& name) const;
   // The routing keys bound from `exchange` to `queue`.

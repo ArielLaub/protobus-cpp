@@ -94,13 +94,14 @@ running.
 | `processingTimeoutMs` | `MESSAGE_PROCESSING_TIMEOUT` | Cap on one attempt at a unary request |
 | `maxPriority` | none | Declare the request queue as a priority queue |
 | `eventRetry` | off | Retry for the service's event subscriptions (see [Events](events.md)) |
+| `queueType` | `PROTOBUS_QUEUE_TYPE`, else none | The `x-queue-type` of every durable queue of the service (see [Queue Type](queue-type.md)) |
 | `serializeHandlers` | false | Run the service's handlers (requests, stream steps, events) one at a time, so its state needs no locking (see [Threading](threading.md)) |
 
 Queue arguments are fixed when a queue is first declared. Changing
 `retryDelayMs` for a service that has run before fails its start with
 `RetryQueueMismatchError`: drain and delete `<Service>.Retry`, or keep the
-original delay. Likewise `maxPriority` and `messageTtlMs` on the request queue
-need the queue to be recreated.
+original delay. Likewise `maxPriority` and `messageTtlMs` on the request queue,
+and `queueType` on any of them, need the queue to be recreated.
 
 ## The call context
 

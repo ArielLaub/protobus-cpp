@@ -12,7 +12,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
+
+#include "protobus/queue_type.h"
 
 namespace protobus {
 
@@ -24,6 +27,13 @@ class Config {
   // generic message naming the correlation id, and the real error stays in
   // the service's own log. A HandledError always crosses.
   static bool exposeInternalErrors();
+
+  // Process-wide default for MessageServiceOptions::queueType, from
+  // PROTOBUS_QUEUE_TYPE: quorum, classic (any case), or unset / empty / off
+  // for no x-queue-type argument (the pre-2.1.0 declaration). Any other value
+  // throws InvalidQueueTypeError, which fails a service at construction. A
+  // service's own queueType option takes precedence. See docs/queue-type.md.
+  static std::optional<QueueType> queueType();
 
   // RPC requests (topic). BUS_EXCHANGE_NAME, default proto.bus
   static std::string busExchangeName();

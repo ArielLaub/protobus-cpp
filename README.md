@@ -36,7 +36,9 @@ libraries: [protobuf](https://github.com/protocolbuffers/protobuf) (with
 `protoc`), [rabbitmq-c](https://github.com/alanxz/rabbitmq-c) and, for the test
 suites, GoogleTest. CI builds with GCC 13 against Ubuntu 24.04's packages
 (protobuf 3.21, rabbitmq-c 0.11) and with Apple Clang against Homebrew's
-current releases.
+current releases. Use a rabbitmq-c of 0.17.0 or later, or a distribution
+package with its security fixes backported (Ubuntu 24.04: 0.11.0-1ubuntu0.2);
+`scripts/check-dependency-versions.sh` checks what is installed.
 
 ```bash
 # Debian / Ubuntu
@@ -286,6 +288,10 @@ nothing else at runtime.
   [Code generation](docs/codegen.md).
 - **Priority.** `maxPriority` makes a service queue a priority queue, and
   `CallOptions::priority` lets a control message overtake a bulk backlog.
+- **Queue type.** `queueType = protobus::QueueType::Quorum` (or
+  `PROTOBUS_QUEUE_TYPE`) declares every durable service queue with that
+  `x-queue-type`, so a service restarts cleanly against quorum queues on a
+  classic-default vhost. See [Queue Type](docs/queue-type.md).
 - **Instance-named services.** Many instances can serve one contract under
   their own names (`Combat.Player.player6`), each addressed by its own proxy.
 - **Processing timeout.** `processingTimeoutMs` caps one attempt at a unary

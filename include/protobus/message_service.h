@@ -63,6 +63,14 @@ struct MessageServiceOptions {
   // Declare the request queue as a priority queue with this x-max-priority.
   // Left unset, the queue arguments are unchanged.
   std::optional<int> maxPriority;
+  // The RabbitMQ queue type of every durable named queue this service
+  // declares: the request queue, <Service>.Events, and the .Retry / .DLQ of
+  // each. Set, it adds x-queue-type; unset falls back to Config::queueType()
+  // (PROTOBUS_QUEUE_TYPE), and with that unset too nothing is added: the
+  // pre-2.1.0 declaration. Quorum together with maxPriority throws
+  // InvalidQueueTypeError: a quorum queue has no x-max-priority. See
+  // docs/queue-type.md.
+  std::optional<QueueType> queueType;
   // Retry for this service's EVENT subscriptions; off by default.
   EventRetryOptions eventRetry;
   // Run this service's handlers one at a time: requests, each step of a

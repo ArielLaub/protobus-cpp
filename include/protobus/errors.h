@@ -255,6 +255,13 @@ class InvalidPriorityError : public Error {
   explicit InvalidPriorityError(const std::string& message);
 };
 
+// An unknown queueType / PROTOBUS_QUEUE_TYPE, or queueType 'quorum' together
+// with maxPriority. Thrown at construction, before any broker I/O.
+class InvalidQueueTypeError : public Error {
+ public:
+  explicit InvalidQueueTypeError(const std::string& message);
+};
+
 class InvalidMessageIdError : public Error {
  public:
   explicit InvalidMessageIdError(const std::string& message);

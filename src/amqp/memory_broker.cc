@@ -75,6 +75,11 @@ bool routes(const std::string& type, const std::string& bindingKey, const std::s
 
 // Queue arguments compare as RabbitMQ compares them: integers of any width
 // are one class.
+FieldTable withoutType(FieldTable args) {
+  args.erase("x-queue-type");
+  return args;
+}
+
 bool equivalentArgs(const FieldTable& a, const FieldTable& b) {
   if (a.size() != b.size()) return false;
   for (const auto& [k, v] : a) {
@@ -124,6 +129,8 @@ struct Queue {
   bool exclusive = false;
   bool autoDelete = false;
   FieldTable arguments;
+  // The type it was created with: its x-queue-type, or the vhost default.
+  std::string queueType = "classic";
   MemConnection* owner = nullptr;  // exclusive owner
   std::vector<std::deque<Message>> levels{1};
   std::vector<ConsumerRec> consumers;
@@ -204,6 +211,8 @@ struct MemoryBroker::Impl : std::enable_shared_from_this<MemoryBroker::Impl> {
   ConfirmMode confirmMode = ConfirmMode::Ack;
   bool refuse = false;
   size_t attempts = 0;
+  // The vhost's default queue type; RabbitMQ's is classic.
+  std::string defaultQueueType = "classic";
 
   // Dispatcher: callbacks in order, on one thread.
   std::mutex dispatchMutex;
@@ -576,6 +585,14 @@ class MemChannelHandle : public amqp::Channel {
     std::lock_guard<std::mutex> lock(broker_->mutex);
     requireOpen();
     const std::string name = requested.empty() ? "amq.gen-" + detail::randomUuid() : requested;
+    // As RabbitMQ: a declare without x-queue-type means the vhost default,
+    // which never makes an exclusive or transient queue quorum.
+    std::string queueType = "classic";
+    if (auto t = arguments.find("x-queue-type"); t != arguments.end()) {
+      queueType = t->second.asString().value_or("");
+    } else if (durable && !exclusive && !autoDelete) {
+      queueType = broker_->defaultQueueType;
+    }
     auto it = broker_->queues.find(name);
     if (it != broker_->queues.end()) {
       Queue& q = it->second;
@@ -583,14 +600,39 @@ class MemChannelHandle : public amqp::Channel {
         broker_->channelError(ch_, 405, "RESOURCE_LOCKED - cannot obtain exclusive access to locked queue '" +
                                             name + "'");
       }
-      if (q.durable != durable || !equivalentArgs(q.arguments, arguments)) {
+      // A type-less declare is compared with the vhost default, so the type
+      // is compared as resolved, never as sent.
+      if (q.queueType != queueType) {
+        broker_->channelError(ch_, 406,
+                              "PRECONDITION_FAILED - inequivalent arg 'x-queue-type' for queue '" + name +
+                                  "' in vhost '/': received '" + queueType + "' but current is '" + q.queueType +
+                                  "'");
+      }
+      if (q.durable != durable || !equivalentArgs(withoutType(q.arguments), withoutType(arguments))) {
         broker_->channelError(ch_, 406, "PRECONDITION_FAILED - inequivalent arg for queue '" + name + "'");
       }
       ch_->touchedQueues.insert(name);
       return name;
     }
+    if (queueType == "quorum") {
+      const char* refused = arguments.count("x-max-priority") ? "invalid arg 'x-max-priority'"
+                            : exclusive                       ? "invalid property 'exclusive'"
+                            : autoDelete                      ? "invalid property 'auto-delete'"
+                            : !durable                        ? "invalid property 'non-durable'"
+                                                              : nullptr;
+      if (refused) {
+        broker_->channelError(ch_, 406,
+                              std::string("PRECONDITION_FAILED - ") + refused + " for queue '" + name +
+                                  "' in vhost '/' of queue type rabbit_quorum_queue");
+      }
+    } else if (queueType != "classic" && queueType != "stream") {
+      broker_->channelError(ch_, 406,
+                            "PRECONDITION_FAILED - invalid arg 'x-queue-type' for queue '" + name + "': '" +
+                                queueType + "'");
+    }
     Queue q;
     q.name = name;
+    q.queueType = queueType;
     q.durable = durable;
     q.exclusive = exclusive;
     q.autoDelete = autoDelete;
@@ -932,6 +974,25 @@ size_t MemoryBroker::consumerCount(const std::string& name) const {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   auto it = impl_->queues.find(name);
   return it == impl_->queues.end() ? 0 : it->second.consumers.size();
+}
+
+void MemoryBroker::setDefaultQueueType(const std::string& queueType) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->defaultQueueType = queueType;
+}
+
+std::optional<std::string> MemoryBroker::queueType(const std::string& name) const {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  auto it = impl_->queues.find(name);
+  if (it == impl_->queues.end()) return std::nullopt;
+  return it->second.queueType;
+}
+
+std::vector<std::string> MemoryBroker::queueNames() const {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  std::vector<std::string> names;
+  for (const auto& [name, q] : impl_->queues) names.push_back(name);
+  return names;
 }
 
 std::optional<FieldTable> MemoryBroker::queueArguments(const std::string& name) const {

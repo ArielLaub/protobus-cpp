@@ -25,6 +25,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++ cmake ninja-build libprotobuf-dev libprotoc-dev protobuf-compiler librabbitmq-dev libgtest-dev
+      - name: dependency audit (protobuf, abseil, rabbitmq-c at or past their security fixes)
+        run: scripts/check-dependency-versions.sh
       - name: build (warnings are errors)
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROTOBUS_WERROR=ON
@@ -40,6 +42,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: dependencies
         run: brew install cmake ninja protobuf rabbitmq-c googletest
+      - name: dependency audit (protobuf, abseil, rabbitmq-c at or past their security fixes)
+        run: scripts/check-dependency-versions.sh
       - name: build (warnings are errors)
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROTOBUS_WERROR=ON -DCMAKE_PREFIX_PATH="$(brew --prefix)"

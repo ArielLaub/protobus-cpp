@@ -59,11 +59,15 @@ Generator<std::string> streamResponses(std::string method, Generator<std::string
 
 MessageService::MessageService(Context& context, MessageServiceOptions options)
     : context_(context), options_(std::move(options)) {
+  // Resolved once, so the request and event listeners can never disagree. The
+  // environment default is read here, at construction: a bad value fails the
+  // service before any broker I/O.
+  const std::optional<QueueType> queueType = options_.queueType ? options_.queueType : Config::queueType();
   listener_ = std::make_shared<MessageListener>(context_.connectionPtr(), options_.lateAck.value_or(true),
                                                 options_.maxConcurrent, options_.retry,
-                                                options_.processingTimeoutMs, options_.maxPriority);
-  eventListener_ =
-      std::make_shared<EventListener>(context_.connectionPtr(), context_.factoryPtr(), options_.eventRetry);
+                                                options_.processingTimeoutMs, options_.maxPriority, queueType);
+  eventListener_ = std::make_shared<EventListener>(context_.connectionPtr(), context_.factoryPtr(),
+                                                   options_.eventRetry, queueType);
   cancelListener_ = std::make_shared<CancelListener>(context_.connectionPtr());
 }
 

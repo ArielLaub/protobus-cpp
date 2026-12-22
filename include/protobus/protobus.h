@@ -22,6 +22,7 @@
 #include "protobus/message_service.h"
 #include "protobus/priority.h"
 #include "protobus/proxied_service.h"
+#include "protobus/queue_type.h"
 #include "protobus/runnable_service.h"
 #include "protobus/service_proxy.h"
 #include "protobus/stream.h"

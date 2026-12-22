@@ -90,6 +90,8 @@ MissingExchangeError::MissingExchangeError(const std::string& message) : Error(m
 
 InvalidPriorityError::InvalidPriorityError(const std::string& message) : Error(message, "InvalidPriorityError") {}
 
+InvalidQueueTypeError::InvalidQueueTypeError(const std::string& message) : Error(message, "InvalidQueueTypeError") {}
+
 InvalidMessageIdError::InvalidMessageIdError(const std::string& message) : Error(message, "InvalidMessageIdError") {}
 
 RetryQueueMismatchError::RetryQueueMismatchError(const std::string& message)
