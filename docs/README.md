@@ -8,6 +8,7 @@
 | [Streaming](streaming.md) | Server streaming and cancellation |
 | [Events](events.md) | Publishing and subscribing, topic patterns, event retry |
 | [Errors](errors.md) | The error model, retries and dead letters |
+| [Queue Type](queue-type.md) | Classic or quorum queues: `queueType` and `PROTOBUS_QUEUE_TYPE` |
 
 | Reference | |
 |---|---|

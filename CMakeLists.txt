@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(protobus
-  VERSION 2.0.0
+  VERSION 2.1.0
   DESCRIPTION "RabbitMQ-native microservices for C++, with Protocol Buffers on the wire"
   LANGUAGES CXX)
 
@@ -33,6 +33,16 @@ if(NOT protobuf_FOUND)
 endif()
 
 find_package(rabbitmq-c CONFIG REQUIRED)
+# rabbitmq-c before 0.17.0 has published memory-safety advisories in its frame
+# and handshake parsing (CVE-2026-44235, CVE-2026-44236, CVE-2026-59986,
+# CVE-2026-61547). A distribution may have backported the fixes (Ubuntu 24.04:
+# 0.11.0-1ubuntu0.2); scripts/check-dependency-versions.sh checks the package.
+if(DEFINED rabbitmq-c_VERSION AND rabbitmq-c_VERSION VERSION_LESS 0.17.0)
+  message(WARNING "rabbitmq-c ${rabbitmq-c_VERSION} is older than 0.17.0, the first release with the fixes for "
+                  "CVE-2026-44235, CVE-2026-44236, CVE-2026-59986 and CVE-2026-61547. Use 0.17.0 or later, or a "
+                  "distribution package that backports them (Ubuntu 24.04: librabbitmq 0.11.0-1ubuntu0.2); "
+                  "scripts/check-dependency-versions.sh checks.")
+endif()
 
 if(TARGET rabbitmq::rabbitmq)
   set(PROTOBUS_RABBITMQ_TARGET rabbitmq::rabbitmq)
@@ -101,6 +111,7 @@ add_library(protobus
   src/message_listener.cc
   src/message_service.cc
   src/priority.cc
+  src/queue_type.cc
   src/runnable_service.cc
   src/service_proxy.cc
   src/scheduler.cc

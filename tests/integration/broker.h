@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <random>
@@ -210,6 +211,33 @@ class VHost {
     const std::string base = amqpBase_;
     if (!std::regex_match(base, m, re)) throw std::runtime_error("unexpected AMQP URL");
     return m[1].str() + user + ":" + password + "@" + m[2].str() + urlEncode(name_);
+  }
+
+  // The queue's type as the broker reports it ("classic", "quorum"), or ""
+  // when the queue does not exist.
+  std::string queueType(const std::string& queue) const {
+    static const std::regex re("\"type\":\"([^\"]+)\"");
+    auto r = mgmt_.request("GET", "/api/queues/" + urlEncode(name_) + "/" + urlEncode(queue) + "?columns=type");
+    std::smatch m;
+    if (r.status != 200 || !std::regex_search(r.body, m, re)) return "";
+    return m[1];
+  }
+
+  // The names of the queue's arguments as the broker reports them, sorted.
+  // The arguments object is flat: every value is a scalar.
+  std::vector<std::string> queueArgumentKeys(const std::string& queue) const {
+    static const std::regex objectRe("\"arguments\":\\{([^}]*)\\}");
+    static const std::regex keyRe("\"([^\"]+)\":");
+    auto r = mgmt_.request("GET", "/api/queues/" + urlEncode(name_) + "/" + urlEncode(queue) + "?columns=arguments");
+    std::smatch m;
+    std::vector<std::string> keys;
+    if (r.status != 200 || !std::regex_search(r.body, m, objectRe)) return keys;
+    const std::string object = m[1];
+    for (std::sregex_iterator it(object.begin(), object.end(), keyRe), end; it != end; ++it) {
+      keys.push_back((*it)[1]);
+    }
+    std::sort(keys.begin(), keys.end());
+    return keys;
   }
 
   bool queueExists(const std::string& queue) const {

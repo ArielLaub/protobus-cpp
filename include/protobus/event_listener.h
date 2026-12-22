@@ -51,8 +51,10 @@ struct EventRetryTopology {
 
 class EventListener : public BaseListener {
  public:
+  // queueType declares a NAMED queue and its retry ladder with x-queue-type;
+  // an anonymous queue never carries it.
   EventListener(std::shared_ptr<Connection> connection, std::shared_ptr<MessageFactory> factory,
-                EventRetryOptions retry = {});
+                EventRetryOptions retry = {}, std::optional<QueueType> queueType = std::nullopt);
 
   // A null handler installs the default, which decodes each event and routes
   // it to the subscribed handlers.

@@ -91,6 +91,8 @@ std::string envString(const char* name, const std::string& fallback) {
 
 bool Config::exposeInternalErrors() { return detail::envBool("PROTOBUS_EXPOSE_INTERNAL_ERRORS", true); }
 
+std::optional<QueueType> Config::queueType() { return parseQueueTypeEnv(std::getenv("PROTOBUS_QUEUE_TYPE")); }
+
 std::string Config::busExchangeName() { return detail::envString("BUS_EXCHANGE_NAME", "proto.bus"); }
 
 std::string Config::callbacksExchangeName() {

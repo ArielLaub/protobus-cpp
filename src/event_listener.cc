@@ -9,7 +9,7 @@
 namespace protobus {
 
 EventListener::EventListener(std::shared_ptr<Connection> connection, std::shared_ptr<MessageFactory> factory,
-                             EventRetryOptions retry)
+                             EventRetryOptions retry, std::optional<QueueType> queueType)
     : BaseListener(std::move(connection)),
       factory_(std::move(factory)),
       maxRetries_(retry.maxRetries.value_or(0)),
@@ -17,6 +17,7 @@ EventListener::EventListener(std::shared_ptr<Connection> connection, std::shared
   exchangeName_ = Config::eventsExchangeName();
   exchangeType_ = "topic";
   lateAck_ = true;
+  queueType_ = queueType;
 }
 
 void EventListener::serializeWith(std::shared_ptr<detail::HandlerTurn> turn) {
@@ -88,6 +89,7 @@ void EventListener::setupRetryTopology() {
   const std::string queue = queueName();
 
   QueueOptions durable;
+  durable.arguments = withQueueType({});
   connection_->declareQueue(ch, dlqName_, durable);
   connection_->declareExchange(ch, redeliveryExchangeName_, "topic");
   connection_->bindQueue(ch, queue, redeliveryExchangeName_, "#");
@@ -95,13 +97,14 @@ void EventListener::setupRetryTopology() {
   QueueOptions retry;
   retry.arguments["x-message-ttl"] = amqp::FieldValue::fromInt(retryDelayMs_);
   retry.arguments["x-dead-letter-exchange"] = amqp::FieldValue::fromString(redeliveryExchangeName_);
+  retry.arguments = withQueueType(std::move(retry.arguments));
   try {
     connection_->declareQueue(ch, retryQueueName_, retry);
   } catch (const amqp::AmqpError& e) {
     if (e.preconditionFailed()) {
       throw RetryQueueMismatchError("event retry queue '" + retryQueueName_ +
                                     "' already exists with different arguments (most likely a different "
-                                    "retryDelayMs - now " +
+                                    "retryDelayMs or queueType - now " +
                                     std::to_string(retryDelayMs_) +
                                     "ms). RabbitMQ cannot change a queue's x-message-ttl in place: drain and "
                                     "delete the queue, or keep the original retryDelayMs. Original error: " +

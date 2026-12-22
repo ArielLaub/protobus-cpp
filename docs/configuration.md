@@ -47,6 +47,7 @@ must agree on them.
 | Variable | Default | |
 |---|---|---|
 | `PROTOBUS_EXPOSE_INTERNAL_ERRORS` | true | Send an unhandled error's message to the caller. See [Errors](errors.md#what-the-caller-sees) |
+| `PROTOBUS_QUEUE_TYPE` | unset | `quorum` or `classic`: the `x-queue-type` of every durable service queue (a service's `queueType` option wins). Unset, empty or `off`: none sent. Anything else throws `InvalidQueueTypeError` at construction. See [Queue Type](queue-type.md) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` or `silent` |
 
 ### Logging

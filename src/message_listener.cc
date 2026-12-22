@@ -8,11 +8,14 @@ namespace protobus {
 
 MessageListener::MessageListener(std::shared_ptr<Connection> connection, bool lateAck,
                                  std::optional<int> maxConcurrent, RetryOptions retry,
-                                 std::optional<int64_t> processingTimeoutMs, std::optional<int> maxPriority)
+                                 std::optional<int64_t> processingTimeoutMs, std::optional<int> maxPriority,
+                                 std::optional<QueueType> queueType)
     : BaseListener(std::move(connection)) {
   // Validated at construction, before any broker I/O, rather than as a 406
   // that closes the channel.
   maxPriority_ = validateMaxPriority(maxPriority);
+  assertQueueTypeAllowsMaxPriority(queueType, maxPriority_);
+  queueType_ = queueType;
   if (maxPriority_ && !lateAck) {
     throw InvalidPriorityError(
         "maxPriority requires lateAck. With lateAck off the consumer acks on delivery, RabbitMQ applies no "
@@ -41,6 +44,7 @@ void MessageListener::setupRetryQueues() {
   // Messages that have exhausted their retries.
   dlqName_ = service + ".DLQ";
   QueueOptions durable;
+  durable.arguments = withQueueType({});
   connection_->declareQueue(ch, dlqName_, durable);
 
   // Messages park here, then expire back to the bus exchange. No
@@ -51,6 +55,7 @@ void MessageListener::setupRetryQueues() {
   QueueOptions retry;
   retry.arguments["x-message-ttl"] = amqp::FieldValue::fromInt(retryConfig_.retryDelayMs);
   retry.arguments["x-dead-letter-exchange"] = amqp::FieldValue::fromString(exchangeName_);
+  retry.arguments = withQueueType(std::move(retry.arguments));
   try {
     connection_->declareQueue(ch, retryQueueName_, retry);
   } catch (const amqp::AmqpError& e) {
@@ -59,7 +64,7 @@ void MessageListener::setupRetryQueues() {
     if (e.preconditionFailed()) {
       throw RetryQueueMismatchError("retry queue '" + retryQueueName_ +
                                     "' already exists with different arguments (most likely a different "
-                                    "retryDelayMs - now " +
+                                    "retryDelayMs or queueType - now " +
                                     std::to_string(retryConfig_.retryDelayMs) +
                                     "ms). RabbitMQ cannot change a queue's x-message-ttl in place: drain and "
                                     "delete the queue, or keep the original retryDelayMs. Original error: " +

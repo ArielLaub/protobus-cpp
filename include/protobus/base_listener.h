@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "protobus/connection.h"
+#include "protobus/queue_type.h"
 
 namespace protobus {
 
@@ -62,6 +63,12 @@ class BaseListener : public std::enable_shared_from_this<BaseListener> {
   // {}: the same arguments an existing queue was declared with, which is what
   // lets it be redeclared instead of rejected.
   amqp::FieldTable buildQueueArguments() const;
+  // `args` plus x-queue-type when a queue type is configured. Every durable
+  // named queue of a service goes through here: the main queue, and the
+  // .Retry / .DLQ of the request and event retry ladders. A service whose
+  // main queue is quorum but whose retry queue is declared without a type
+  // restarts into the same 406 the option prevents.
+  amqp::FieldTable withQueueType(amqp::FieldTable args) const;
   // The prefetch for a late-ack consumer. Never 0: RabbitMQ reads 0 as
   // unlimited, which with late ack lets the whole backlog into memory.
   int effectivePrefetch() const;
@@ -77,6 +84,8 @@ class BaseListener : public std::enable_shared_from_this<BaseListener> {
   std::optional<int> maxConcurrent_;
   std::optional<int64_t> messageTtlMs_;
   std::optional<int> maxPriority_;
+  // x-queue-type for this listener's durable named queues; unset sends none.
+  std::optional<QueueType> queueType_;
   std::optional<int64_t> processingTimeoutMs_;
   // Handle deliveries one at a time, in arrival order.
   bool orderedDelivery_ = false;

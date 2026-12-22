@@ -24,7 +24,12 @@ fanout and default exchanges; durable, exclusive and server-named queues;
 per-queue TTL with dead-lettering; priority queues; per-consumer prefetch,
 acknowledgement, rejection and redelivery; publisher confirms with mandatory
 returns; and the channel-closing errors for a missing exchange (404) and a
-redeclaration with different arguments (406). So retries, dead letters and
+redeclaration with different arguments (406). It compares `x-queue-type` as
+RabbitMQ does: a declare without it means the vhost's default type
+(`setDefaultQueueType()`, classic unless set), so a type-less redeclare of a
+quorum queue is the same 406 "inequivalent arg 'x-queue-type'" a real broker
+gives, and a quorum queue refuses `x-max-priority`; `queueType(name)` reports
+the type a queue was created with. So retries, dead letters and
 priorities behave as on a real broker, only faster.
 
 It also injects faults and exposes its state:

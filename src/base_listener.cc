@@ -383,6 +383,12 @@ amqp::FieldTable BaseListener::buildQueueArguments() const {
   amqp::FieldTable args;
   if (messageTtlMs_) args["x-message-ttl"] = amqp::FieldValue::fromInt(*messageTtlMs_);
   if (maxPriority_) args["x-max-priority"] = amqp::FieldValue::fromInt(*maxPriority_);
+  // Never on an anonymous queue: it is exclusive, which quorum is not.
+  return isAnonymous_ ? args : withQueueType(std::move(args));
+}
+
+amqp::FieldTable BaseListener::withQueueType(amqp::FieldTable args) const {
+  if (queueType_) args["x-queue-type"] = amqp::FieldValue::fromString(toString(*queueType_));
   return args;
 }
 
