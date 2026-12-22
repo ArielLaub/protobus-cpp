@@ -27,6 +27,12 @@
   non-durability. `queueType(name)` and `queueNames()` report what was
   declared.
 
+### Fixed
+
+- `testing::MemoryBroker`: closing a connection that owned an exclusive queue
+  read the queue's name after freeing it, while removing its bindings (a
+  heap use-after-free AddressSanitizer reports).
+
 ### Security
 
 - A dependency audit in CI (`scripts/check-dependency-versions.sh`, on the

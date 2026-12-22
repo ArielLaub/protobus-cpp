@@ -520,7 +520,10 @@ struct MemoryBroker::Impl : std::enable_shared_from_this<MemoryBroker::Impl> {
                       connections.end());
   }
 
-  void removeQueueLocked(const std::string& name) {
+  // By value: a caller may pass the key of the queue being erased (closing a
+  // connection removes its exclusive queues by their map key), which the
+  // erase below frees before the bindings are matched against it.
+  void removeQueueLocked(const std::string name) {
     auto it = queues.find(name);
     if (it == queues.end()) return;
     auto consumers = std::move(it->second.consumers);
